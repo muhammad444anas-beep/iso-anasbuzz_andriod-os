@@ -1,0 +1,47 @@
+YAML
+name: Build My iPhone Style Android OS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - name: 1. System Tools Setup
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y squashfs-tools genisoimage p7zip-full
+
+    - name: 2. Base Android OS Download
+      run: |
+        wget -O base_android.iso "https://osdn.net/projects/android-x86/downloads/69704/android-x86-9.0-r2.iso"
+
+    - name: 3. ISO Ko Extract Aur Modify Karna
+      run: |
+        mkdir iso_extracted
+        7z x base_android.iso -oiso_extracted
+        unsquashfs iso_extracted/system.sfs
+        
+        # Black Screen Fix: GRUB Configuration ko update karna
+        sed -i 's/quiet/quiet EXTMOD=android androidboot.hardware=android_x86/g' iso_extracted/isolinux.cfg
+        
+        # Launcher folder ready karna
+        mkdir -p squashfs-root/system/priv-app/iPhoneLauncher
+        
+        # Custom iPhone Launcher download karna
+        wget -O squashfs-root/system/priv-app/iPhoneLauncher/Launcher.apk "https://github.com/vinitm/Lawnchair-iOS/releases/download/v1.0/Lawnchair-iOS.apk" || true
+
+    - name: 4. Dubara OS Pack Karke ISO Banana
+      run: |
+        rm -f iso_extracted/system.sfs
+        mksquashfs squashfs-root iso_extracted/system.sfs -comp xz
+        
+        cd iso_extracted
+        genisoimage -V "iPhone_Android" -R -b isolinux/isolinux.bin -c isolinux/boot.cat -no-emul-boot -boot-load-size 4 -boot-info-table -o ../iPhone17_Android.iso .
+
+    - name: 5. Ready OS Ko Upload Karna
+      uses: actions/upload-artifact@v4
+      with:
+        name: iPhone-Android-OS-ISO
+        path: iPhone17_Android.iso
